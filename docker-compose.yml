@@ -1,0 +1,63 @@
+services:
+  # MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: quarkus-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: quarkusdb
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - quarkus-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Aplicação Quarkus (modo JVM - mais rápido para dev)
+  # app-jvm:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.jvm
+  #   container_name: quarkus-app-jvm
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     QUARKUS_MONGODB_CONNECTION_STRING: mongodb://mongodb:27017/quarkusdb
+  #     JWT_SECRET: minha_chave_secreta_jwt_para_desenvolvimento_local_256_bits_completa
+  #     ADMIN_USERNAME: admin
+  #     ADMIN_PASSWORD: admin123
+  #   depends_on:
+  #     - mongodb
+  #   networks:
+  #     - quarkus-network
+
+  # Aplicação Quarkus (modo Native - otimizado para produção)
+  app-native:
+    build:
+      context: .
+      dockerfile: Dockerfile.native
+    container_name: quarkus-app-native
+    ports:
+      - "8080:8080"
+    environment:
+      QUARKUS_MONGODB_CONNECTION_STRING: mongodb://mongodb:27017/quarkusdb
+      JWT_SECRET: minha_chave_secreta_jwt_para_desenvolvimento_local_256_bits_completa
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: admin123
+    depends_on:
+      - mongodb
+    networks:
+      - quarkus-network
+
+networks:
+  quarkus-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+    driver: local
+

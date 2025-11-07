@@ -1,0 +1,42 @@
+####
+# Dockerfile para executar a aplicação em modo JVM (mais rápido para desenvolvimento)
+#
+# Build:
+# docker build -f Dockerfile.jvm -t quarkus-mongodb-jwt:jvm .
+#
+# Run:
+# docker run -i --rm -p 8080:8080 quarkus-mongodb-jwt:jvm
+####
+
+FROM gradle:8.5-jdk21 AS build
+
+USER root
+WORKDIR /app
+
+# Copia arquivos do projeto
+COPY --chown=gradle:gradle . /app
+
+# Garante permissões corretas
+RUN chown -R gradle:gradle /app
+
+USER gradle
+
+# Build da aplicação
+RUN gradle build -x test --no-daemon
+
+# Stage 2: Runtime
+FROM eclipse-temurin:21-jre-alpine
+
+WORKDIR /app
+
+# Copia o JAR gerado
+COPY --from=build /app/build/quarkus-app/lib/ /app/lib/
+COPY --from=build /app/build/quarkus-app/*.jar /app/
+COPY --from=build /app/build/quarkus-app/app/ /app/app/
+COPY --from=build /app/build/quarkus-app/quarkus/ /app/quarkus/
+
+EXPOSE 8080
+
+ENV JAVA_OPTS="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+
+ENTRYPOINT ["java", "-jar", "/app/quarkus-run.jar"]

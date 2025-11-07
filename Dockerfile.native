@@ -1,0 +1,56 @@
+####
+# Este Dockerfile é usado para construir uma imagem nativa do Quarkus usando GraalVM
+#
+# Build da aplicação:
+# docker build -f Dockerfile.native -t quarkus-mongodb-jwt:native .
+#
+# Executar o container:
+# docker run -i --rm -p 8080:8080 quarkus-mongodb-jwt:native
+####
+
+## Stage 1: Build da aplicação nativa
+FROM quay.io/quarkus/ubi-quarkus-mandrel-builder-image:jdk-21 AS build
+
+USER root
+WORKDIR /code
+
+# Cria diretório .gradle com permissões corretas
+RUN mkdir -p /code/.gradle && chown -R quarkus:quarkus /code
+
+USER quarkus
+
+# Copia arquivos do Gradle
+COPY --chown=quarkus:quarkus gradlew /code/gradlew
+COPY --chown=quarkus:quarkus gradle /code/gradle
+COPY --chown=quarkus:quarkus build.gradle /code/
+COPY --chown=quarkus:quarkus settings.gradle /code/
+COPY --chown=quarkus:quarkus gradle.properties /code/
+
+# Baixa as dependências
+RUN ./gradlew --no-daemon dependencies
+
+# Copia o código fonte
+COPY --chown=quarkus:quarkus src /code/src
+
+# Compila a aplicação nativa usando quarkusBuild com propriedades corretas
+RUN ./gradlew quarkusBuild --no-daemon \
+    -Dquarkus.package.type=native \
+    -Dquarkus.native.container-build=false
+
+## Stage 2: Runtime - imagem final mínima
+FROM quay.io/quarkus/quarkus-micro-image:2.0
+
+WORKDIR /work/
+# Copia o executável nativo gerado
+COPY --from=build /code/build/quarkus-mongodb-jwt-1.0.0-SNAPSHOT-runner /work/application
+
+# Configura permissões
+RUN chmod 775 /work/application
+
+EXPOSE 8080
+
+# Define variáveis de ambiente padrão
+ENV QUARKUS_HTTP_PORT=8080
+ENV JAVA_OPTS="-Dquarkus.http.host=0.0.0.0"
+
+CMD ["./application", "-Dquarkus.http.host=0.0.0.0"]

@@ -1,0 +1,17 @@
+[
+  {
+    "resources": {
+      "includes": [
+        {
+          "pattern": "META-INF/services/.*"
+        },
+        {
+          "pattern": "META-INF/services/io.jsonwebtoken.io.Serializer"
+        },
+        {
+          "pattern": "META-INF/services/io.jsonwebtoken.io.Deserializer"
+        }
+      ]
+    }
+  }
+]
