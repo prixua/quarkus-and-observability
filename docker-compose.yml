@@ -52,6 +52,12 @@ services:
       - mongodb
     networks:
       - quarkus-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        labels: "service,environment"
 
   # Prometheus
   prometheus:
@@ -69,6 +75,34 @@ services:
       - quarkus-network
     depends_on:
       - app-native
+
+  # Loki (agregador de logs)
+  loki:
+    image: grafana/loki:latest
+    container_name: quarkus-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - quarkus-network
+
+  # Promtail (coletor de logs)
+  promtail:
+    image: grafana/promtail:latest
+    container_name: quarkus-promtail
+    volumes:
+      - ./monitoring/promtail-config.yml:/etc/promtail/config.yml
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - quarkus-network
+    depends_on:
+      - loki
+      - app-native
+    user: root
 
   # Grafana
   grafana:
@@ -99,5 +133,7 @@ volumes:
   prometheus_data:
     driver: local
   grafana_data:
+    driver: local
+  loki_data:
     driver: local
 
