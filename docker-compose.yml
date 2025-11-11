@@ -53,11 +53,51 @@ services:
     networks:
       - quarkus-network
 
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: quarkus-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - quarkus-network
+    depends_on:
+      - app-native
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: quarkus-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - quarkus-network
+    depends_on:
+      - prometheus
+
 networks:
   quarkus-network:
     driver: bridge
 
 volumes:
   mongodb_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
     driver: local
 
